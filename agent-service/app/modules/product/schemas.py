@@ -25,3 +25,12 @@ class ProductResponse(BaseModel):
     @classmethod
     def default_highlights(cls, value: list[str] | None) -> list[str]:
         return value or []
+
+
+class ProductSearchResponse(BaseModel):
+    """商品搜索结果"""
+
+    items: list[ProductResponse]
+    total: int
+    page: int
+    page_size: int
