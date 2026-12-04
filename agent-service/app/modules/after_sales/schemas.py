@@ -42,6 +42,7 @@ class AfterSalesTicketResponse(BaseModel):
     order_number: str | None = None
     product_id: int
     product_name: str | None = None
+    product_category: str | None = None
     issue_type: str
     issue_description: str
     desired_resolution: str | None = None

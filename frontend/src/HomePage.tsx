@@ -1,7 +1,10 @@
 import {
+  ArrowRightOutlined,
   CustomerServiceOutlined,
   LoginOutlined,
   SafetyCertificateOutlined,
+  SearchOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
@@ -10,7 +13,6 @@ import {
   Input,
   Modal,
   Pagination,
-  Segmented,
   Select,
   Skeleton,
 } from 'antd';
@@ -21,6 +23,7 @@ import { AuthModal } from './AuthModal';
 import { CATEGORY_LABELS } from './categoryLabels';
 import { navigate } from './navigation';
 import { ProductCard } from './ProductCard';
+import { ProductVisual } from './ProductVisual';
 import type { AuthSession, Product, ProductCategory } from './types';
 
 type CategoryFilter = ProductCategory | 'all';
@@ -62,6 +65,10 @@ function parsePriceRange(value: string): { min?: number; max?: number } {
   if (value.endsWith('-')) return { min: Number(value.slice(0, -1)) };
   const [min, max] = value.split('-').map(Number);
   return { min, max };
+}
+
+function formatPrice(value: number | null): string {
+  return value !== null ? `¥${value.toLocaleString('zh-CN')}` : '价格咨询';
 }
 
 export function HomePage({
@@ -128,6 +135,8 @@ export function HomePage({
     return () => controller.abort();
   }, [brand, category, keyword, page, pageSize, priceRange, reloadKey, sort]);
 
+  const featured = products[0] ?? null;
+
   function openAuth(continueToAdvisor = false) {
     setConsultAfterLogin(continueToAdvisor);
     setAuthOpen(true);
@@ -161,63 +170,111 @@ export function HomePage({
         <div className="site-header__inner">
           <a className="brand" href="/" aria-label="优选智购首页">
             <span className="brand__mark"><SafetyCertificateOutlined /></span>
-            <span><strong>优选智购</strong><small>品质好物平台</small></span>
+            <span className="brand__text">
+              <strong>优选智购</strong>
+              <small>CURATED GOODS</small>
+            </span>
           </a>
           <nav className="site-nav" aria-label="主导航">
-            <a className="is-active" href="#products">全部商品</a>
-            <a href="#service">服务保障</a>
+            <a className="is-active" href="#products">精选商品</a>
+            <a href="#service">服务理念</a>
           </nav>
           <div className="site-actions">
             {session ? (
               <>
-                <Button type="text" onClick={() => navigate('/orders')}>我的订单</Button>
-                <Button type="text" onClick={() => navigate('/after-sales')}>售后服务</Button>
-                <span className="user-name">{session.user.display_name || session.user.username}</span>
+                <Button type="text" onClick={() => navigate('/orders')}>订单</Button>
+                <Button type="text" onClick={() => navigate('/after-sales')}>售后</Button>
+                <span className="user-chip"><UserOutlined />{session.user.display_name || session.user.username}</span>
                 <Button type="text" onClick={onLogout}>退出</Button>
               </>
             ) : (
-              <>
-                <Button type="text" icon={<LoginOutlined />} onClick={() => openAuth()}>
-                  登录
-                </Button>
-              </>
+              <Button className="login-button" type="text" icon={<LoginOutlined />} onClick={() => openAuth()}>
+                登录
+              </Button>
             )}
           </div>
         </div>
       </header>
 
       <main>
-        <section className="intro-band">
-          <div>
-            <h1>选对好物，让日常更从容</h1>
-            <p>汇集多品类优质商品，按需求清晰比较，价格与库存以实际下单页面为准。</p>
+        <section className="hero">
+          <div className="hero__copy">
+            <span className="eyebrow">CURATED FOR EVERYDAY</span>
+            <h1>把日常，<br /><em>选得更好。</em></h1>
+            <p>
+              从数码到家居，从个护到母婴。我们替你先看一遍，
+              再用更清楚的方式，帮你找到真正适合的那一件。
+            </p>
+            <div className="hero__actions">
+              <Button type="primary" size="large" icon={<CustomerServiceOutlined />} onClick={consult}>
+                让导购帮我选
+                <ArrowRightOutlined />
+              </Button>
+              <a className="hero__link" href="#products">浏览全部商品</a>
+            </div>
+            <div className="hero__meta">
+              <span><strong>{total || 12}</strong> 件精选</span>
+              <span><strong>04</strong> 个品类</span>
+              <span><strong>1:1</strong> 专属建议</span>
+            </div>
           </div>
-          <Button type="primary" ghost icon={<CustomerServiceOutlined />} onClick={consult}>
-            让导购帮我选
-          </Button>
+
+          <div className="hero__visual">
+            <span className="hero-orbit hero-orbit--one" />
+            <span className="hero-orbit hero-orbit--two" />
+            {featured ? (
+              <article className="hero-feature">
+                <ProductVisual
+                  name={featured.name}
+                  brand={featured.brand}
+                  category={featured.category}
+                  imageUrl={featured.image_url}
+                  size="hero"
+                />
+                <div className="hero-feature__info">
+                  <span className="eyebrow">EDITOR'S PICK</span>
+                  <h2>{featured.name}</h2>
+                  <p>{featured.brand} · {CATEGORY_LABELS[featured.category]}</p>
+                  <div>
+                    <strong>{formatPrice(featured.min_price)}</strong>
+                    <Button type="text" onClick={() => setSelectedProduct(featured)}>
+                      查看 <ArrowRightOutlined />
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            ) : (
+              <div className="hero-feature hero-feature--placeholder">
+                <span className="eyebrow">EDITOR'S PICK</span>
+                <p>正在为你挑选今日好物。</p>
+              </div>
+            )}
+            <span className="hero-note">EST. 2026 — SELECTED OBJECTS</span>
+          </div>
         </section>
 
-        <section className="products-section" id="products">
-          <div className="products-heading">
+        <section className="catalog" id="products">
+          <div className="section-head">
             <div>
+              <span className="eyebrow">THE COLLECTION</span>
               <h2>全部商品</h2>
-              <p>根据使用场景和预算选择合适的商品</p>
             </div>
-            <span>{loading ? '正在加载' : `共 ${total} 款商品`}</span>
+            <span className="section-count">{loading ? '载入中' : `${total} 件商品`}</span>
           </div>
 
-          <div className="product-toolbar">
+          <div className="catalog-toolbar">
             <Input.Search
-              className="product-search"
+              className="catalog-search"
               allowClear
-              enterButton="搜索"
-              placeholder="搜索商品名称、品牌或功能，例如：降噪耳机"
+              enterButton={<SearchOutlined />}
+              placeholder="搜索商品、品牌或功能，例如：降噪耳机"
               onSearch={(value) => {
                 setKeyword(value.trim());
                 setPage(1);
               }}
             />
             <Select
+              className="filter-select"
               value={brand}
               options={[
                 { label: '全部品牌', value: 'all' },
@@ -226,28 +283,38 @@ export function HomePage({
               onChange={resetPage(setBrand)}
             />
             <Select
+              className="filter-select"
               value={priceRange}
               options={PRICE_OPTIONS}
               onChange={resetPage(setPriceRange)}
             />
             <Select
+              className="filter-select"
               value={sort}
               options={SORT_OPTIONS}
               onChange={resetPage(setSort)}
             />
           </div>
 
-          <div className="category-filter" aria-label="按商品分类筛选">
-            <Segmented<CategoryFilter>
-              value={category}
-              options={CATEGORY_OPTIONS}
-              onChange={resetPage(setCategory)}
-            />
+          <div className="category-tabs" aria-label="按商品分类筛选">
+            {CATEGORY_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={category === option.value ? 'category-tab is-active' : 'category-tab'}
+                onClick={() => {
+                  setCategory(option.value);
+                  setPage(1);
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
 
           {error ? (
             <Alert
-              className="products-alert"
+              className="catalog-alert"
               type="error"
               showIcon
               message="商品加载失败"
@@ -280,18 +347,53 @@ export function HomePage({
               </div>
             </>
           ) : (
-            <Empty description="没有找到符合条件的商品" />
+            <div className="catalog-empty">
+              <Empty description="没有找到符合条件的商品" />
+              <span>换一个关键词，或者让导购帮你找。</span>
+            </div>
           )}
         </section>
 
         <section className="service-strip" id="service">
-          <div><strong>多品类精选</strong><span>覆盖日常高频需求</span></div>
-          <div><strong>信息清晰</strong><span>规格与售后政策集中展示</span></div>
-          <div><strong>导购协助</strong><span>按预算和使用场景推荐</span></div>
+          <div className="service-intro">
+            <span className="eyebrow">WHY SHOPMATE</span>
+            <h2>少一点选择困难，<br />多一点确定感。</h2>
+          </div>
+          <div className="service-items">
+            <div>
+              <span className="service-index">01</span>
+              <strong>精选而非堆砌</strong>
+              <p>每个品类只保留真正值得比较的选项，减少无效浏览。</p>
+            </div>
+            <div>
+              <span className="service-index">02</span>
+              <strong>信息可追溯</strong>
+              <p>商品说明、保修与退换货政策集中呈现，建议有据可查。</p>
+            </div>
+            <div>
+              <span className="service-index">03</span>
+              <strong>1:1 导购协助</strong>
+              <p>按预算、场景和偏好组合建议，也可以直接处理售后。</p>
+            </div>
+          </div>
         </section>
       </main>
 
-      <footer className="site-footer">商品信息仅供参考，具体规格、价格及售后政策以商品详情页和订单页面为准。</footer>
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <div className="footer-brand">
+            <strong>优选智购</strong>
+            <span>CURATED GOODS · EST. 2026</span>
+          </div>
+          <p>商品信息仅供参考，具体规格、价格及售后政策以商品详情页和订单页面为准。</p>
+          <div className="footer-links">
+            <a href="#products">全部商品</a>
+            <a href="#service">服务理念</a>
+            <button type="button" onClick={() => navigate('/orders')}>我的订单</button>
+            <button type="button" onClick={() => navigate('/after-sales')}>售后服务</button>
+          </div>
+        </div>
+      </footer>
 
       <AuthModal
         open={authOpen}
@@ -304,32 +406,46 @@ export function HomePage({
 
       <Modal
         open={selectedProduct !== null}
-        title={selectedProduct?.name}
-        footer={[
-          <Button key="close" onClick={() => setSelectedProduct(null)}>关闭</Button>,
-          <Button key="consult" type="primary" onClick={consult}>咨询导购</Button>,
-        ]}
+        title={null}
+        footer={null}
+        width={920}
+        className="product-modal"
         onCancel={() => setSelectedProduct(null)}
-        width={620}
+        destroyOnHidden
       >
         {selectedProduct ? (
-          <div className="product-detail">
-            <p>{selectedProduct.description}</p>
-            <dl>
-              <div><dt>品牌</dt><dd>{selectedProduct.brand}</dd></div>
-              <div><dt>商品分类</dt><dd>{CATEGORY_LABELS[selectedProduct.category]}</dd></div>
-              <div><dt>适合人群</dt><dd>{selectedProduct.target_group || '通用'}</dd></div>
-              <div>
-                <dt>参考价</dt>
-                <dd>
-                  {selectedProduct.min_price !== null
-                    ? `¥${selectedProduct.min_price.toLocaleString('zh-CN')} 起`
-                    : '价格咨询'}
-                </dd>
+          <div className="product-modal__layout">
+            <ProductVisual
+              name={selectedProduct.name}
+              brand={selectedProduct.brand}
+              category={selectedProduct.category}
+              imageUrl={selectedProduct.image_url}
+              size="lg"
+            />
+            <div className="product-modal__info">
+              <span className="eyebrow">
+                {selectedProduct.brand} · {CATEGORY_LABELS[selectedProduct.category]}
+              </span>
+              <h2>{selectedProduct.name}</h2>
+              <p>{selectedProduct.description}</p>
+              <dl>
+                <div><dt>适合人群</dt><dd>{selectedProduct.target_group || '通用'}</dd></div>
+                <div><dt>参考价</dt><dd>{formatPrice(selectedProduct.min_price)} 起</dd></div>
+              </dl>
+              <h4>商品亮点</h4>
+              <ul>
+                {selectedProduct.highlights.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+              <div className="product-modal__actions">
+                <Button type="primary" size="large" onClick={() => {
+                  setSelectedProduct(null);
+                  consult();
+                }}>
+                  咨询导购
+                </Button>
+                <Button size="large" onClick={() => setSelectedProduct(null)}>关闭</Button>
               </div>
-            </dl>
-            <h4>商品亮点</h4>
-            <ul>{selectedProduct.highlights.map((item) => <li key={item}>{item}</li>)}</ul>
+            </div>
           </div>
         ) : null}
       </Modal>

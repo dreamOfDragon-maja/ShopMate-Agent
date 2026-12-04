@@ -2,11 +2,13 @@ import {
   ArrowLeftOutlined,
   CustomerServiceOutlined,
   SafetyCertificateOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Empty, Popconfirm, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { ApiError, cancelOrder, listOrders, payOrder } from './api';
+import { ProductVisual } from './ProductVisual';
 import type { AuthSession, Order } from './types';
 
 interface OrdersPageProps {
@@ -112,58 +114,75 @@ export function OrdersPage({ session, onBack, onAdvisor, onSessionExpired }: Ord
   }
 
   return (
-    <div className="application-page">
-      <header className="advisor-header">
-        <div className="brand">
+    <div className="subpage orders-page">
+      <header className="subpage-header">
+        <button className="brand" type="button" onClick={onBack}>
           <span className="brand__mark"><SafetyCertificateOutlined /></span>
-          <span><strong>优选智购</strong><small>我的订单</small></span>
-        </div>
-        <div>
-          <span>{session.user.display_name || session.user.username}</span>
-          <Button icon={<CustomerServiceOutlined />} onClick={onAdvisor}>联系导购</Button>
-          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
+          <span className="brand__text">
+            <strong>优选智购</strong>
+            <small>MY ORDERS</small>
+          </span>
+        </button>
+        <span className="subpage-header__label eyebrow">ORDER ARCHIVE</span>
+        <div className="subpage-header__actions">
+          <span className="user-chip"><UserOutlined />{session.user.display_name || session.user.username}</span>
+          <Button type="text" icon={<CustomerServiceOutlined />} onClick={onAdvisor}>联系导购</Button>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
         </div>
       </header>
 
-      <main className="application-shell">
-        <section className="application-header">
-          <div>
-            <span>订单中心</span>
-            <h1>我的订单</h1>
-            <p>查看订单状态、完成支付、取消待支付订单，或联系导购处理售后。</p>
-          </div>
-        </section>
+      <main className="subpage-main">
+        <div className="page-intro">
+          <span className="eyebrow">MY ORDERS</span>
+          <h1>我的订单</h1>
+          <p>查看订单状态、完成支付、取消待支付订单，或联系导购处理售后。</p>
+          <span className="page-intro__count">{loading ? '载入中' : `${orders.length} 笔订单`}</span>
+        </div>
 
-        <section className="application-flow">
-          {error ? <Alert showIcon type="error" message={error} /> : null}
-          {notice ? <Alert showIcon type="success" message={notice} /> : null}
-          {loading ? (
-            <div className="chat-loading"><Spin /></div>
-          ) : orders.length === 0 ? (
-            <Empty description="还没有订单，去导购那里挑一件吧">
-              <Button type="primary" onClick={onAdvisor}>去选购</Button>
-            </Empty>
-          ) : (
-            <div className="orders-list">
-              {orders.map((order) => (
-                <article className="order-card" key={order.id}>
-                  <div className="order-card__top">
-                    <div>
-                      <strong>{order.product_name || `商品 ${order.product_id}`}</strong>
-                      <span>{order.order_number}</span>
-                    </div>
+        {error ? <Alert showIcon type="error" message={error} /> : null}
+        {notice ? <Alert showIcon type="success" message={notice} /> : null}
+
+        {loading ? (
+          <div className="page-loading"><Spin /></div>
+        ) : orders.length === 0 ? (
+          <div className="empty-state">
+            <span className="eyebrow">NOTHING HERE YET</span>
+            <h2>还没有订单</h2>
+            <p>去导购那里挑一件适合你的商品吧。</p>
+            <Button type="primary" onClick={onAdvisor}>去选购</Button>
+          </div>
+        ) : (
+          <div className="orders-list">
+            {orders.map((order) => (
+              <article className="order-row" key={order.id}>
+                <div className="order-row__visual">
+                  <ProductVisual
+                    name={order.product_name || `商品 ${order.product_id}`}
+                    brand={order.product_brand}
+                    category={order.product_category}
+                    size="md"
+                  />
+                </div>
+                <div className="order-row__main">
+                  <div className="order-row__meta">
+                    <span>订单 {order.order_number}</span>
                     <em className={`order-status order-status--${order.status}`}>
                       {formatOrderStatus(order.status)}
                     </em>
                   </div>
-                  <dl>
-                    {order.product_brand ? <div><dt>品牌</dt><dd>{order.product_brand}</dd></div> : null}
-                    <div><dt>数量</dt><dd>{order.quantity}</dd></div>
-                    <div><dt>实付金额</dt><dd>¥{formatMoney(order.total_amount)}</dd></div>
-                    <div><dt>下单时间</dt><dd>{formatDate(order.created_at)}</dd></div>
-                    <div><dt>配送方式</dt><dd>{order.delivery_method === 'express' ? '加急配送' : '标准配送'}</dd></div>
-                    <div><dt>收货人</dt><dd>{String(order.shipping_info?.recipient_name ?? '—')}</dd></div>
-                  </dl>
+                  <h3>{order.product_name || `商品 ${order.product_id}`}</h3>
+                  <p>
+                    {order.product_brand || '优选商品'} · {formatDate(order.created_at)} · {order.delivery_method === 'express' ? '加急配送' : '标准配送'}
+                  </p>
+                  <div className="order-row__facts">
+                    <div><span>数量</span><strong>{order.quantity}</strong></div>
+                    <div><span>收货人</span><strong>{String(order.shipping_info?.recipient_name ?? '—')}</strong></div>
+                    <div><span>发票</span><strong>{order.invoice_type === 'none' ? '暂不开票' : order.invoice_type === 'personal' ? '个人发票' : '企业发票'}</strong></div>
+                  </div>
+                </div>
+                <div className="order-row__aside">
+                  <span>实付金额</span>
+                  <strong>¥{formatMoney(order.total_amount)}</strong>
                   <div className="order-actions">
                     {order.status === 'pending_payment' ? (
                       <>
@@ -191,11 +210,11 @@ export function OrdersPage({ session, onBack, onAdvisor, onSessionExpired }: Ord
                       </Button>
                     ) : null}
                   </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );

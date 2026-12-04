@@ -2,11 +2,13 @@ import {
   ArrowLeftOutlined,
   CustomerServiceOutlined,
   SafetyCertificateOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Empty, Spin, Timeline } from 'antd';
+import { Alert, Button, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { ApiError, listAfterSales } from './api';
+import { ProductVisual } from './ProductVisual';
 import type { AfterSalesTicket, AuthSession } from './types';
 
 interface AfterSalesPageProps {
@@ -66,81 +68,95 @@ export function AfterSalesPage({ session, onBack, onAdvisor, onSessionExpired }:
   }, [onSessionExpired]);
 
   return (
-    <div className="application-page">
-      <header className="advisor-header">
-        <div className="brand">
+    <div className="subpage after-sales-page">
+      <header className="subpage-header">
+        <button className="brand" type="button" onClick={onBack}>
           <span className="brand__mark"><SafetyCertificateOutlined /></span>
-          <span><strong>优选智购</strong><small>售后服务</small></span>
-        </div>
-        <div>
-          <span>{session.user.display_name || session.user.username}</span>
-          <Button icon={<CustomerServiceOutlined />} onClick={onAdvisor}>联系导购</Button>
-          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
+          <span className="brand__text">
+            <strong>优选智购</strong>
+            <small>AFTER SALES</small>
+          </span>
+        </button>
+        <span className="subpage-header__label eyebrow">SERVICE DESK</span>
+        <div className="subpage-header__actions">
+          <span className="user-chip"><UserOutlined />{session.user.display_name || session.user.username}</span>
+          <Button type="text" icon={<CustomerServiceOutlined />} onClick={onAdvisor}>联系导购</Button>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
         </div>
       </header>
 
-      <main className="application-shell">
-        <section className="application-header">
-          <div>
-            <span>售后中心</span>
-            <h1>我的售后工单</h1>
-            <p>查看退换货、维修、退款申请的处理进度，或在导购中发起新的售后申请。</p>
-          </div>
-        </section>
+      <main className="subpage-main">
+        <div className="page-intro">
+          <span className="eyebrow">AFTER SALES</span>
+          <h1>我的售后工单</h1>
+          <p>查看退换货、维修、退款申请的处理进度，或在导购中发起新的售后申请。</p>
+          <span className="page-intro__count">{loading ? '载入中' : `${tickets.length} 个工单`}</span>
+        </div>
 
-        <section className="application-flow">
-          {error ? <Alert showIcon type="error" message={error} /> : null}
-          {loading ? (
-            <div className="chat-loading"><Spin /></div>
-          ) : tickets.length === 0 ? (
-            <Empty description="还没有售后工单">
-              <Button type="primary" onClick={onAdvisor}>联系导购申请售后</Button>
-            </Empty>
-          ) : (
-            <div className="after-sales-list">
-              {tickets.map((ticket) => (
-                <article className="after-sales-card" key={ticket.id}>
-                  <div className="after-sales-card__top">
-                    <div>
-                      <strong>{ticket.product_name || `商品 ${ticket.product_id}`}</strong>
-                      <span>{ticket.ticket_number}</span>
-                    </div>
-                    <span className={`order-status order-status--${ticket.status}`}>
-                      {TICKET_STATUS_LABELS[ticket.status] ?? ticket.status}
-                    </span>
-                  </div>
-                  <dl>
-                    <div><dt>问题类型</dt><dd>{ISSUE_TYPE_LABELS[ticket.issue_type] ?? ticket.issue_type}</dd></div>
-                    <div><dt>关联订单</dt><dd>{ticket.order_number || ticket.order_id}</dd></div>
-                    <div><dt>申请时间</dt><dd>{formatDate(ticket.created_at)}</dd></div>
-                    {ticket.desired_resolution ? <div><dt>期望处理</dt><dd>{ticket.desired_resolution}</dd></div> : null}
-                  </dl>
-                  <p className="after-sales-card__description">{ticket.issue_description}</p>
-                  {ticket.progress.length ? (
-                    <Timeline
-                      className="after-sales-progress"
-                      items={ticket.progress.map((item) => ({
-                        color:
-                          item.status === 'done'
-                            ? 'green'
-                            : item.status === 'processing'
-                              ? 'blue'
-                              : 'gray',
-                        children: (
-                          <span>
-                            <strong>{item.node}</strong>
-                            {item.remark ? `：${item.remark}` : ''}
-                            <small>{formatDate(item.created_at)}</small>
-                          </span>
-                        ),
-                      }))}
+        {error ? <Alert showIcon type="error" message={error} /> : null}
+
+        {loading ? (
+          <div className="page-loading"><Spin /></div>
+        ) : tickets.length === 0 ? (
+          <div className="empty-state">
+            <span className="eyebrow">NO SERVICE TICKETS</span>
+            <h2>还没有售后工单</h2>
+            <p>如果在使用中遇到问题，可以让导购协助你发起售后。</p>
+            <Button type="primary" onClick={onAdvisor}>联系导购申请售后</Button>
+          </div>
+        ) : (
+          <div className="ticket-list">
+            {tickets.map((ticket) => (
+              <article className="ticket-card" key={ticket.id}>
+                <div className="ticket-card__top">
+                  <div className="ticket-card__product">
+                    <ProductVisual
+                      name={ticket.product_name || `商品 ${ticket.product_id}`}
+                      brand={null}
+                      category={ticket.product_category ?? null}
+                      size="sm"
                     />
-                  ) : null}
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+                    <div>
+                      <span className="eyebrow">{ticket.ticket_number}</span>
+                      <h3>{ticket.product_name || `商品 ${ticket.product_id}`}</h3>
+                      <p>{ISSUE_TYPE_LABELS[ticket.issue_type] ?? ticket.issue_type} · {formatDate(ticket.created_at)}</p>
+                    </div>
+                  </div>
+                  <span className={`order-status order-status--${ticket.status}`}>
+                    {TICKET_STATUS_LABELS[ticket.status] ?? ticket.status}
+                  </span>
+                </div>
+
+                <p className="ticket-card__desc">{ticket.issue_description}</p>
+
+                <div className="ticket-card__meta">
+                  <div><span>关联订单</span><strong>{ticket.order_number || ticket.order_id}</strong></div>
+                  {ticket.desired_resolution ? <div><span>期望处理</span><strong>{ticket.desired_resolution}</strong></div> : null}
+                </div>
+
+                {ticket.progress.length ? (
+                  <div className="ticket-progress">
+                    {ticket.progress.map((item, index) => (
+                      <div
+                        className={`progress-step progress-step--${item.status}`}
+                        key={`${item.node}-${index}`}
+                      >
+                        <span className="progress-dot" />
+                        <div>
+                          <strong>{item.node}</strong>
+                          <small>
+                            {item.remark ? `${item.remark} · ` : ''}
+                            {formatDate(item.created_at)}
+                          </small>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );

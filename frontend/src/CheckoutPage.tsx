@@ -6,22 +6,15 @@ import {
   PayCircleOutlined,
   SafetyCertificateOutlined,
   ShoppingOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Descriptions,
-  Form,
-  Input,
-  Radio,
-  Spin,
-  Steps,
-  Tag,
-} from 'antd';
+import { Alert, Button, Form, Input, Radio, Spin, Steps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, createOrder, getShoppingPlan, payOrder } from './api';
 import { formatCategoryLabel } from './categoryLabels';
+import { navigate } from './navigation';
+import { ProductVisual } from './ProductVisual';
 import type { AuthSession, Order, ShoppingPlan, ShoppingPlanItem } from './types';
 
 interface CheckoutPageProps {
@@ -165,31 +158,37 @@ export function CheckoutPage({ session, onBack, onSessionExpired }: CheckoutPage
   }
 
   return (
-    <div className="application-page">
-      <header className="advisor-header">
-        <div className="brand">
+    <div className="subpage checkout-page">
+      <header className="subpage-header">
+        <button className="brand" type="button" onClick={onBack}>
           <span className="brand__mark"><SafetyCertificateOutlined /></span>
-          <span><strong>优选智购</strong><small>订单结算</small></span>
-        </div>
-        <div>
-          <span>{session.user.display_name || session.user.username}</span>
-          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回顾问</Button>
+          <span className="brand__text">
+            <strong>优选智购</strong>
+            <small>SECURE CHECKOUT</small>
+          </span>
+        </button>
+        <span className="subpage-header__label eyebrow">CHECKOUT</span>
+        <div className="subpage-header__actions">
+          <span className="user-chip"><UserOutlined />{session.user.display_name || session.user.username}</span>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={onBack}>返回顾问</Button>
         </div>
       </header>
 
-      <main className="application-shell">
-        <section className="application-header">
-          <div>
-            <span>当前商品</span>
-            <h1>{item?.product_name ?? (productId ? `商品 ID：${productId}` : '未选择商品')}</h1>
-            <p>请确认商品、收货信息和发票信息后提交订单。支付能力为演示通道，接入支付网关后可替换。</p>
+      <main className="checkout-layout">
+        <section className="checkout-main">
+          <div className="page-intro">
+            <span className="eyebrow">FINAL STEPS</span>
+            <h1>确认订单</h1>
+            <p>确认商品、收货与开票信息后提交订单。当前支付为演示通道，接入支付网关后可替换。</p>
           </div>
-        </section>
 
-        <section className="application-flow">
-          {loadingPlan ? <div className="chat-loading"><Spin /></div> : null}
-          <Steps current={paid ? CHECKOUT_STEPS.length : currentStep} items={CHECKOUT_STEPS} />
+          <Steps
+            className="checkout-steps"
+            current={paid ? CHECKOUT_STEPS.length : currentStep}
+            items={CHECKOUT_STEPS}
+          />
 
+          {loadingPlan ? <div className="page-loading"><Spin /></div> : null}
           {error ? <Alert showIcon type="error" message={error} /> : null}
           {!loadingPlan && (!planId || !itemId) ? (
             <Alert
@@ -209,22 +208,28 @@ export function CheckoutPage({ session, onBack, onSessionExpired }: CheckoutPage
           ) : null}
 
           {paid && order ? (
-            <Alert
-              showIcon
-              type="success"
-              message="订单支付成功"
-              description={`订单号：${order.order_number}，实付 ¥${formatMoney(order.total_amount)}。可在智能导购中咨询发货、退换货或维修。`}
-            />
+            <div className="checkout-success">
+              <CheckCircleOutlined />
+              <span className="eyebrow">ORDER CONFIRMED</span>
+              <h2>支付成功</h2>
+              <p>订单号 <strong>{order.order_number}</strong>，实付 ¥{formatMoney(order.total_amount)}。</p>
+              <p>可在订单中心查看状态，或在导购中咨询发货、退换货和维修。</p>
+              <div>
+                <Button type="primary" onClick={() => navigate('/orders')}>查看订单</Button>
+                <Button onClick={onBack}>返回顾问</Button>
+              </div>
+            </div>
           ) : loadingPlan ? null : (
-            <div className="application-step-body">
+            <div className="checkout-panel">
               {currentStep === 0 ? (
-                <CheckoutSummary item={item} plan={plan} totalAmount={totalAmount} />
+                <CheckoutProduct item={item} plan={plan} totalAmount={totalAmount} />
               ) : null}
 
               {currentStep === 1 ? (
                 <Form
                   form={form}
                   layout="vertical"
+                  className="checkout-form"
                   initialValues={{
                     recipient_name: session.user.display_name || session.user.username,
                     phone: '',
@@ -232,7 +237,10 @@ export function CheckoutPage({ session, onBack, onSessionExpired }: CheckoutPage
                     note: '',
                   }}
                 >
-                  <h2>收货信息</h2>
+                  <div className="panel-heading">
+                    <span className="eyebrow">DELIVERY DETAILS</span>
+                    <h2>收货信息</h2>
+                  </div>
                   <Form.Item
                     label="收货人"
                     name="recipient_name"
@@ -278,70 +286,81 @@ export function CheckoutPage({ session, onBack, onSessionExpired }: CheckoutPage
 
               {currentStep === 2 ? (
                 <div>
-                  <h2>配送方式</h2>
+                  <div className="panel-heading">
+                    <span className="eyebrow">SHIPPING</span>
+                    <h2>配送方式</h2>
+                  </div>
                   <Radio.Group
+                    className="choice-group"
                     value={deliveryMethod}
                     onChange={(event) => setDeliveryMethod(event.target.value)}
                   >
-                    <Radio value="standard">标准配送（包邮，预计 3-5 天送达）</Radio>
-                    <Radio value="express">加急配送（包邮，优先发货）</Radio>
+                    <Radio value="standard" className="choice-card">
+                      <strong>标准配送</strong>
+                      <span>包邮，预计 3-5 天送达</span>
+                    </Radio>
+                    <Radio value="express" className="choice-card">
+                      <strong>加急配送</strong>
+                      <span>包邮，优先发货</span>
+                    </Radio>
                   </Radio.Group>
                 </div>
               ) : null}
 
               {currentStep === 3 ? (
                 <div>
-                  <h2>发票信息</h2>
+                  <div className="panel-heading">
+                    <span className="eyebrow">INVOICE</span>
+                    <h2>发票信息</h2>
+                  </div>
                   <Radio.Group
+                    className="choice-group"
                     value={invoiceType}
                     onChange={(event) => setInvoiceType(event.target.value)}
                   >
-                    <Radio value="none">暂不开票</Radio>
-                    <Radio value="personal">个人电子普通发票</Radio>
-                    <Radio value="company">企业电子普通发票</Radio>
+                    <Radio value="none" className="choice-card">
+                      <strong>暂不开票</strong>
+                      <span>无需发票</span>
+                    </Radio>
+                    <Radio value="personal" className="choice-card">
+                      <strong>个人电子普通发票</strong>
+                      <span>订单完成后开具</span>
+                    </Radio>
+                    <Radio value="company" className="choice-card">
+                      <strong>企业电子普通发票</strong>
+                      <span>订单完成后开具</span>
+                    </Radio>
                   </Radio.Group>
-                  <p className="checkout-note">发票将在订单完成后按实际支付金额开具。</p>
+                  <p className="panel-note">发票将在订单完成后按实际支付金额开具。</p>
                 </div>
               ) : null}
 
               {currentStep === 4 ? (
                 <div>
-                  <h2>确认支付</h2>
-                  <Descriptions column={1} bordered size="small">
-                    <Descriptions.Item label="商品">
-                      {item?.product_name ?? '未选择商品'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="商品单价">
-                      ¥{formatMoney(itemPrice)}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="收货人">
-                      {form.getFieldValue('recipient_name')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="联系电话">
-                      {form.getFieldValue('phone')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="收货地址">
-                      {form.getFieldValue('address')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="配送方式">
-                      {deliveryMethod === 'express' ? '加急配送（包邮）' : '标准配送（包邮）'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="发票">
-                      {invoiceType === 'none'
+                  <div className="panel-heading">
+                    <span className="eyebrow">REVIEW</span>
+                    <h2>确认支付</h2>
+                  </div>
+                  <div className="confirm-list">
+                    <div><span>商品</span><strong>{item?.product_name ?? '未选择商品'}</strong></div>
+                    <div><span>单价</span><strong>¥{formatMoney(itemPrice)}</strong></div>
+                    <div><span>收货人</span><strong>{form.getFieldValue('recipient_name')}</strong></div>
+                    <div><span>联系电话</span><strong>{form.getFieldValue('phone')}</strong></div>
+                    <div><span>收货地址</span><strong>{form.getFieldValue('address')}</strong></div>
+                    <div><span>配送方式</span><strong>{deliveryMethod === 'express' ? '加急配送（包邮）' : '标准配送（包邮）'}</strong></div>
+                    <div><span>发票</span><strong>{
+                      invoiceType === 'none'
                         ? '暂不开票'
                         : invoiceType === 'personal'
                           ? '个人电子普通发票'
-                          : '企业电子普通发票'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="应付金额">
-                      <strong>¥{formatMoney(totalAmount)}</strong>
-                    </Descriptions.Item>
-                  </Descriptions>
-                  <p className="checkout-note">当前为演示支付通道，点击后将直接创建并支付订单。</p>
+                          : '企业电子普通发票'
+                    }</strong></div>
+                  </div>
+                  <p className="panel-note">当前为演示支付通道，点击后将直接创建并支付订单。</p>
                 </div>
               ) : null}
 
-              <div className="application-actions">
+              <div className="checkout-actions">
                 {currentStep > 0 && !paid ? (
                   <Button onClick={() => setCurrentStep((step) => step - 1)}>上一步</Button>
                 ) : null}
@@ -364,12 +383,45 @@ export function CheckoutPage({ session, onBack, onSessionExpired }: CheckoutPage
             </div>
           )}
         </section>
+
+        <aside className="checkout-aside">
+          <div className="summary-card">
+            <span className="eyebrow">ORDER SUMMARY</span>
+            <div className="summary-product">
+              <ProductVisual
+                name={item?.product_name ?? '待选商品'}
+                brand={item?.brand}
+                category={item?.category}
+                imageUrl={item?.image_url}
+                size="md"
+              />
+              <div>
+                <strong>{item?.product_name ?? (productId ? `商品 ID：${productId}` : '未选择商品')}</strong>
+                <span>{item?.brand ?? '—'} · {item?.category ? formatCategoryLabel(item.category) : '—'}</span>
+                <small>{plan?.plan_name ?? '购物方案'}</small>
+              </div>
+            </div>
+            <div className="summary-rows">
+              <div><span>商品单价</span><strong>¥{formatMoney(itemPrice)}</strong></div>
+              <div><span>数量</span><strong>1</strong></div>
+              <div><span>配送</span><strong>包邮</strong></div>
+              <div><span>发票</span><strong>{
+                invoiceType === 'none' ? '暂不开票' : invoiceType === 'personal' ? '个人发票' : '企业发票'
+              }</strong></div>
+            </div>
+            <div className="summary-total">
+              <span>应付金额</span>
+              <strong>¥{formatMoney(totalAmount)}</strong>
+            </div>
+            <p className="summary-note">价格与库存以提交订单时的实际结果为准。</p>
+          </div>
+        </aside>
       </main>
     </div>
   );
 }
 
-function CheckoutSummary({
+function CheckoutProduct({
   item,
   plan,
   totalAmount,
@@ -383,23 +435,30 @@ function CheckoutSummary({
   }
   return (
     <div>
-      <h2>价格确认</h2>
-      <Descriptions column={1} bordered size="small">
-        <Descriptions.Item label="商品">{item.product_name}</Descriptions.Item>
-        <Descriptions.Item label="品牌">{item.brand ?? '—'}</Descriptions.Item>
-        <Descriptions.Item label="分类">
-          <Tag>{formatCategoryLabel(item.category)}</Tag>
-        </Descriptions.Item>
-        <Descriptions.Item label="单价">¥{formatMoney(item.unit_price)}</Descriptions.Item>
-        <Descriptions.Item label="数量">1</Descriptions.Item>
-        <Descriptions.Item label="方案">{plan?.plan_name ?? '—'}</Descriptions.Item>
-        <Descriptions.Item label="合计">
-          <strong>¥{formatMoney(totalAmount)}</strong>
-        </Descriptions.Item>
-      </Descriptions>
-      {item.recommendation_reason ? (
-        <p className="checkout-note">推荐理由：{item.recommendation_reason}</p>
-      ) : null}
+      <div className="panel-heading">
+        <span className="eyebrow">SELECTED ITEM</span>
+        <h2>价格确认</h2>
+      </div>
+      <div className="checkout-product">
+        <ProductVisual
+          name={item.product_name}
+          brand={item.brand}
+          category={item.category}
+          imageUrl={item.image_url}
+          size="lg"
+        />
+        <div className="checkout-product__info">
+          <span className="eyebrow">{item.brand ?? '优选商品'} · {formatCategoryLabel(item.category)}</span>
+          <h2>{item.product_name}</h2>
+          <p>{item.recommendation_reason ?? '来自智能导购的推荐方案。'}</p>
+          <div className="checkout-product__facts">
+            <div><span>方案</span><strong>{plan?.plan_name ?? '—'}</strong></div>
+            <div><span>单价</span><strong>¥{formatMoney(item.unit_price)}</strong></div>
+            <div><span>数量</span><strong>1</strong></div>
+            <div><span>合计</span><strong>¥{formatMoney(totalAmount)}</strong></div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

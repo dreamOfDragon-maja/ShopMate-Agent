@@ -1,5 +1,6 @@
 import {
   ArrowLeftOutlined,
+  ArrowRightOutlined,
   CheckCircleOutlined,
   CustomerServiceOutlined,
   DeleteOutlined,
@@ -14,6 +15,7 @@ import {
   SendOutlined,
   ShoppingCartOutlined,
   StopOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Drawer, Empty, Input, Modal, Popconfirm, Spin } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +36,7 @@ import type { ToolStatus } from './api';
 import { formatCategoryLabel } from './categoryLabels';
 import { MarkdownMessage } from './MarkdownMessage';
 import { navigate } from './navigation';
+import { ProductVisual } from './ProductVisual';
 import type {
   ActionInterrupt,
   AdditionalInfo,
@@ -466,19 +469,30 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onCheckout }: A
       <header className="advisor-header">
         <div className="brand">
           <span className="brand__mark"><SafetyCertificateOutlined /></span>
-          <span><strong>优选智购</strong><small>智能导购</small></span>
+          <span className="brand__text">
+            <strong>优选智购</strong>
+            <small>AI CONCIERGE</small>
+          </span>
         </div>
-        <div>
-          <Button type="text" onClick={() => navigate('/orders')}>我的订单</Button>
-          <Button type="text" onClick={() => navigate('/after-sales')}>售后服务</Button>
-          <span>{session.user.display_name || session.user.username}</span>
-          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
+        <span className="advisor-header__meta eyebrow">PERSONAL SHOPPING ASSISTANT</span>
+        <div className="advisor-header__actions">
+          <Button type="text" onClick={() => navigate('/orders')}>订单</Button>
+          <Button type="text" onClick={() => navigate('/after-sales')}>售后</Button>
+          <span className="user-chip">
+            <UserOutlined />
+            {session.user.display_name || session.user.username}
+          </span>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={onBack}>返回商城</Button>
         </div>
       </header>
       <main className="advisor-workspace">
         <aside className="thread-panel">
-          <Button block type="primary" icon={<PlusOutlined />} onClick={() => void startNewThread()}>
-            新建会话
+          <div className="thread-panel__head">
+            <span className="eyebrow">CONVERSATIONS</span>
+            <span className="thread-count">{threads.length}</span>
+          </div>
+          <Button className="new-thread-button" block type="primary" icon={<PlusOutlined />} onClick={() => void startNewThread()}>
+            新建对话
           </Button>
           <div className="thread-list">
             {loadingThreads ? <Spin /> : null}
@@ -541,25 +555,29 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onCheckout }: A
               <div className="chat-loading"><Spin /></div>
             ) : messages.length === 0 ? (
               <div className="chat-empty">
-                <CustomerServiceOutlined />
-                <h1>你好，我是优选智购智能导购</h1>
+                <span className="empty-kicker">AI SHOPPING CONCIERGE</span>
+                <CustomerServiceOutlined className="chat-empty__icon" />
+                <h1>你好，我是优选智购<br /><em>智能导购。</em></h1>
                 <p>告诉我你的预算、使用场景和偏好，我会帮你挑选商品，也可以处理退换货和售后问题。</p>
                 <div className="suggested-questions">
                   {SUGGESTED_QUESTIONS.map((question) => (
-                    <Button
+                    <button
+                      className="suggested-question"
                       key={question}
-                      size="small"
+                      type="button"
                       onClick={() => void sendMessageContent(question)}
                     >
-                      {question}
-                    </Button>
+                      <span>{question}</span>
+                      <ArrowRightOutlined />
+                    </button>
                   ))}
                 </div>
               </div>
             ) : (
               messages.map((message, index) => (
                 <div className={`chat-message chat-message--${message.role}`} key={`${message.role}-${index}`}>
-                  <div>
+                  {message.role === 'assistant' ? <span className="message-avatar">优</span> : null}
+                  <div className="message-body">
                     {message.content ? (
                       <MessageContent
                         message={message}
@@ -611,28 +629,31 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onCheckout }: A
             <div ref={bottomRef} />
           </div>
           <div className="chat-composer">
-            <Input.TextArea
-              value={input}
-              autoSize={{ minRows: 1, maxRows: 4 }}
-              placeholder="描述你的需求，例如：3000 元以内，想买一款降噪耳机，主要通勤用"
-              disabled={sending}
-              onChange={(event) => setInput(event.target.value)}
-              onPressEnter={(event) => {
-                if (!event.shiftKey) {
-                  event.preventDefault();
-                  void sendMessage();
-                }
-              }}
-            />
-            {sending ? (
-              <Button danger icon={<StopOutlined />} onClick={stopGeneration}>
-                停止
-              </Button>
-            ) : (
-              <Button type="primary" icon={<SendOutlined />} onClick={() => void sendMessage()}>
-                发送
-              </Button>
-            )}
+            <div className="composer-box">
+              <Input.TextArea
+                value={input}
+                autoSize={{ minRows: 1, maxRows: 4 }}
+                placeholder="描述你的需求，例如：3000 元以内，想买一款降噪耳机，主要通勤用"
+                disabled={sending}
+                onChange={(event) => setInput(event.target.value)}
+                onPressEnter={(event) => {
+                  if (!event.shiftKey) {
+                    event.preventDefault();
+                    void sendMessage();
+                  }
+                }}
+              />
+              {sending ? (
+                <Button className="composer-send" danger icon={<StopOutlined />} onClick={stopGeneration}>
+                  停止
+                </Button>
+              ) : (
+                <Button className="composer-send" type="primary" icon={<SendOutlined />} onClick={() => void sendMessage()}>
+                  发送
+                </Button>
+              )}
+            </div>
+            <p className="composer-note">AI 建议基于商品资料生成，购买前请确认规格与售后政策。</p>
           </div>
         </section>
       </main>
@@ -955,6 +976,7 @@ function ProductInfoCard({
       <ProductInfoImage
         imageUrl={product.image_url}
         name={name}
+        brand={product.brand}
         category={product.category}
       />
       <div className="additional-product-card__body">
@@ -990,27 +1012,23 @@ function ProductInfoCard({
 function ProductInfoImage({
   imageUrl,
   name,
+  brand,
   category,
 }: {
   imageUrl?: string | null;
   name: string;
+  brand?: string;
   category?: string;
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const fallback = category ? formatCategoryLabel(category) : name.slice(0, 4);
   return (
     <div className="additional-product-card__image">
-      {imageUrl && !imageFailed ? (
-        <img
-          src={imageUrl}
-          alt={name}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setImageFailed(true)}
-        />
-      ) : (
-        <span>{fallback}</span>
-      )}
+      <ProductVisual
+        name={name}
+        brand={brand}
+        category={category}
+        imageUrl={imageUrl}
+        size="sm"
+      />
     </div>
   );
 }

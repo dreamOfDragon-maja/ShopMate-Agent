@@ -162,6 +162,7 @@ export interface AfterSalesTicket {
   order_number: string | null;
   product_id: number;
   product_name: string | null;
+  product_category?: string | null;
   issue_type: string;
   issue_description: string;
   desired_resolution: string | null;

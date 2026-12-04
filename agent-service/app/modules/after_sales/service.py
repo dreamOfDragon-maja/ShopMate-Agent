@@ -134,6 +134,7 @@ class AfterSalesService:
             order_number=order.order_number if order else None,
             product_id=ticket.product_id,
             product_name=product.name if product else None,
+            product_category=product.category if product else None,
             issue_type=ticket.issue_type,
             issue_description=ticket.issue_description,
             desired_resolution=ticket.desired_resolution,
