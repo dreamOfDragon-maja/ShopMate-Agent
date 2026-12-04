@@ -1,0 +1,11 @@
+credential:
+  dashscope_apikey:
+    # 填入真实 DashScope API Key；不使用重排时可在 agent-service/.env 设置 RAG_RERANK_ENABLED=false
+    apikey: replace-with-dashscope-api-key
+function:
+  rerank:
+    model:
+      providers:
+        ali:
+          credential: dashscope_apikey
+          # url: https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank
