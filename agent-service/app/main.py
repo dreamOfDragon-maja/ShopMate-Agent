@@ -68,6 +68,10 @@ app.include_router(shopping_plan_router)
 from app.modules.order.router import router as order_router
 app.include_router(order_router)
 
+#售后
+from app.modules.after_sales.router import router as after_sales_router
+app.include_router(after_sales_router)
+
 #会话管理
 from app.modules.chat_thread.router import router as chat_thread_router
 app.include_router(chat_thread_router)

@@ -59,3 +59,16 @@ async def pay_order(
     """演示环境直接标记支付成功；接入支付网关后由支付回调调用同一服务方法。"""
 
     return await service.pay_order(user.id, order_id)
+
+
+@router.post(
+    "/{order_id}/cancel",
+    response_model=OrderResponse,
+    summary="取消待支付订单",
+)
+async def cancel_order(
+    order_id: UUID,
+    user: CurrentUser,
+    service: OrderService = Depends(get_order_service),
+) -> OrderResponse:
+    return await service.cancel_order(user.id, order_id)

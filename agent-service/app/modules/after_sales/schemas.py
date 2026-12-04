@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -21,3 +22,29 @@ class AfterSalesTicketCreate(BaseModel):
         max_length=500,
         description="用户期望的处理方式",
     )
+
+
+class AfterSalesProgressResponse(BaseModel):
+    """售后进度"""
+
+    node: str
+    status: str
+    remark: str | None = None
+    created_at: datetime
+
+
+class AfterSalesTicketResponse(BaseModel):
+    """售后工单响应"""
+
+    id: UUID
+    ticket_number: str
+    order_id: UUID
+    order_number: str | None = None
+    product_id: int
+    product_name: str | None = None
+    issue_type: str
+    issue_description: str
+    desired_resolution: str | None = None
+    status: str
+    created_at: datetime
+    progress: list[AfterSalesProgressResponse] = Field(default_factory=list)
