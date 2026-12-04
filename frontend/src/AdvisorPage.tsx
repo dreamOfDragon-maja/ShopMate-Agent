@@ -44,6 +44,12 @@ import type {
 } from './types';
 import type { ChatMessage, ChatThread } from './types';
 
+const SUGGESTED_QUESTIONS = [
+  '3000 元内推荐一款降噪耳机',
+  '帮我对比两款商品',
+  '查一下我的订单',
+  '耳机保修和退换货政策是什么',
+];
 
 const TOOL_LABELS: Record<string, string> = {
   search_products: '搜索商品',
@@ -538,6 +544,17 @@ export function AdvisorPage({ session, onBack, onSessionExpired, onCheckout }: A
                 <CustomerServiceOutlined />
                 <h1>你好，我是优选智购智能导购</h1>
                 <p>告诉我你的预算、使用场景和偏好，我会帮你挑选商品，也可以处理退换货和售后问题。</p>
+                <div className="suggested-questions">
+                  {SUGGESTED_QUESTIONS.map((question) => (
+                    <Button
+                      key={question}
+                      size="small"
+                      onClick={() => void sendMessageContent(question)}
+                    >
+                      {question}
+                    </Button>
+                  ))}
+                </div>
               </div>
             ) : (
               messages.map((message, index) => (
