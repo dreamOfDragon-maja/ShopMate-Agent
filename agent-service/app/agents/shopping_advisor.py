@@ -5,9 +5,11 @@ from langchain.agents.middleware import ToolErrorMiddleware
 from langchain.chat_models import init_chat_model
 
 from app.agents.tools.shopping_tools import (
+    compare_products,
     query_candidate_products,
     query_product_knowledge,
     save_shopping_plan,
+    search_products,
 )
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -31,7 +33,9 @@ SYSTEM_PROMPT = """
 - 始终使用简体中文回答，不要使用英文开场或中英混杂。
 - 你需要使用专业、准确、容易理解的语言回答用户的商品问题。
 - 当信息不足时，应先向用户追问，形成用户画像（预算、使用场景、偏好、收货/使用人群等）。
-- 给用户推荐商品时，必须先调用 query_candidate_products 查询候选商品，根据用户画像推荐合适的商品组合，再调用 save_shopping_plan 保存方案。
+- 给用户推荐商品时，必须先查询候选/搜索商品，根据用户画像推荐合适的商品组合，再调用 save_shopping_plan 保存方案。
+- 用户按商品名称、品牌或功能关键词找商品时，优先调用 search_products；用户只给分类和预算、需要多样化推荐时，调用 query_candidate_products。
+- 用户要求对比两款及以上商品（“哪个好/有什么区别/怎么选”）时，调用 compare_products，不要只凭记忆做对比。
 - 回答商品说明书、保修或退换货政策问题时，必须先调用 query_product_knowledge 查询对应商品的资料，再根据检索结果回答。
 - 调用 query_product_knowledge 时，如果用户用商品名称提问，请把商品名称作为 product_name 传入；不要猜测 product_id，也不要传 product_id=0。
 - 你的回答必须基于检索到的商品资料，不要编造资料中没有的信息。如果没有相关资料，如实告知用户。
@@ -54,7 +58,9 @@ async def init_shopping_advisor():
     agent = create_agent(
         model=model,
         tools=[
+            search_products,
             query_candidate_products,
+            compare_products,
             save_shopping_plan,
             query_product_knowledge,
         ],

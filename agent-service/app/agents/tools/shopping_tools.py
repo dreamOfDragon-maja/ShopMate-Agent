@@ -8,6 +8,7 @@ from langgraph.types import interrupt
 
 from app.infra.database import AsyncSessionFactory
 from app.modules.product.models import Product
+from app.modules.product.repository import ProductRepository
 from app.modules.product.schemas import ProductResponse
 from app.modules.product.service import ProductService
 from app.modules.shopping_plan.schemas import (
@@ -15,6 +16,18 @@ from app.modules.shopping_plan.schemas import (
     ShoppingPlanCreate,
 )
 from app.modules.shopping_plan.service import ShoppingPlanService
+
+
+def _product_cards(products: list[Product]) -> list[dict]:
+    return [
+        ProductResponse.model_validate(product).model_dump(mode="json")
+        for product in products
+    ]
+
+
+def _short_text(text: str, limit: int) -> str:
+    clean = " ".join(text.split())
+    return clean[:limit] + ("..." if len(clean) > limit else "")
 
 
 @tool
@@ -39,10 +52,7 @@ async def query_candidate_products(
             max_price,
             limit_per_category,
         )
-        product_cards = [
-            ProductResponse.model_validate(product).model_dump(mode="json")
-            for product in products
-        ]
+        product_cards = _product_cards(products)
 
     # 把候选商品写入自定义事件，前端据此展示商品卡片
     writer = get_stream_writer()
@@ -56,6 +66,57 @@ async def query_candidate_products(
         }
     )
     return json.dumps(product_cards, ensure_ascii=False)
+
+
+@tool
+async def search_products(
+    keyword: str | None = None,
+    category: str | None = None,
+    brand: str | None = None,
+    max_price: Decimal | None = None,
+    limit: int = 8,
+):
+    """按关键词、品牌、分类或预算搜索商品。
+
+    当用户按商品名称、品牌、功能关键词找商品时优先使用本工具；
+    当用户只给分类和预算、需要多样化推荐时使用 query_candidate_products。
+
+    Args:
+        keyword: 关键词，例如“降噪耳机”“空气净化器”。
+        category: 分类，可选 digital/appliance/beauty/maternal。
+        brand: 品牌名称，例如“星驰”。
+        max_price: 预算上限。
+        limit: 最多返回数量，默认 8。
+    """
+
+    async with AsyncSessionFactory() as session:
+        service = ProductService(session)
+        products, total = await service.search_products(
+            keyword=keyword,
+            category=category,
+            brand=brand,
+            min_price=None,
+            max_price=max_price,
+            sort="recommended",
+            page=1,
+            page_size=min(max(limit, 1), 20),
+        )
+        product_cards = _product_cards(products)
+
+    writer = get_stream_writer()
+    writer(
+        {
+            "type": "additional_info",
+            "data": {
+                "title": "搜索结果",
+                "candidate_products": product_cards,
+            },
+        }
+    )
+    return json.dumps(
+        {"total": total, "products": product_cards},
+        ensure_ascii=False,
+    )
 
 
 @tool
@@ -137,7 +198,6 @@ async def query_product_knowledge(
         product_id: 商品ID，可选；不确定时留空并传 product_name。
     """
     from app.rag import retriever
-    from app.modules.product.repository import ProductRepository
 
     resolved_id: int | None = None
     resolved_name: str | None = None
@@ -177,3 +237,79 @@ async def query_product_knowledge(
     writer = get_stream_writer()
     writer({"type": "additional_info", "data": {"sources": sources}})
     return json.dumps(sources, ensure_ascii=False)
+
+
+@tool
+async def compare_products(
+    product_ids: list[int] | None = None,
+    product_names: list[str] | None = None,
+    aspects: list[str] | None = None,
+) -> str:
+    """对比 2-4 件商品的价格、适用人群、亮点、保修和退换货政策。
+
+    用户问“A 和 B 哪个好/有什么区别/怎么选”时使用。
+    可以传 product_ids，也可以传 product_names；至少提供两个商品。
+
+    Args:
+        product_ids: 商品 ID 列表，可选。
+        product_names: 商品名称列表，可选。
+        aspects: 希望重点对比的维度，可选。
+    """
+    from app.rag import retriever
+
+    resolved: dict[int, Product] = {}
+    async with AsyncSessionFactory() as session:
+        repository = ProductRepository(session)
+        if product_ids:
+            for product in await repository.find_by_ids(product_ids):
+                resolved[product.id] = product
+        for name in product_names or []:
+            if not name or not name.strip():
+                continue
+            matches = await repository.search_by_name(name.strip(), limit=1)
+            if matches:
+                resolved[matches[0].id] = matches[0]
+
+    products = list(resolved.values())[:4]
+    if len(products) < 2:
+        return "请提供至少两件可识别的商品名称或商品 ID，我再帮您做结构化对比。"
+
+    comparison_products: list[dict] = []
+    for product in products:
+        chunks = await retriever.retrieve(
+            "保修政策 退换货政策 适用人群 商品亮点",
+            4,
+            product.id,
+        )
+        warranty = ""
+        return_policy = ""
+        for chunk in chunks:
+            section = " ".join(chunk.section_path or [])
+            if "保修" in section and not warranty:
+                warranty = _short_text(chunk.content, 280)
+            if "退换" in section and not return_policy:
+                return_policy = _short_text(chunk.content, 280)
+
+        comparison_products.append(
+            {
+                "product_id": product.id,
+                "name": product.name,
+                "brand": product.brand,
+                "category": product.category,
+                "min_price": str(product.min_price) if product.min_price is not None else None,
+                "max_price": str(product.max_price) if product.max_price is not None else None,
+                "target_group": product.target_group,
+                "highlights": product.highlights or [],
+                "warranty": warranty,
+                "return_policy": return_policy,
+            }
+        )
+
+    payload = {
+        "title": "商品对比",
+        "aspects": aspects or ["价格", "适用人群", "亮点", "保修", "退换货"],
+        "products": comparison_products,
+    }
+    writer = get_stream_writer()
+    writer({"type": "additional_info", "data": {"comparison": payload}})
+    return json.dumps(payload, ensure_ascii=False)
