@@ -10,6 +10,19 @@ CREATE TABLE IF NOT EXISTS chat_threads (
 CREATE INDEX IF NOT EXISTS idx_chat_threads_user_updated
     ON chat_threads(user_id, updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS chat_feedback (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    thread_id UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+    message_id VARCHAR(80),
+    rating VARCHAR(10) NOT NULL,
+    reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_chat_feedback_rating CHECK (rating IN ('up', 'down'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_feedback_thread
+    ON chat_feedback(thread_id);
 
 CREATE TABLE IF NOT EXISTS parent_chunks (
     id UUID PRIMARY KEY,

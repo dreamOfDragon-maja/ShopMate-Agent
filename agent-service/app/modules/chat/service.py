@@ -1,13 +1,18 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream import CustomTransformer
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.sse import ServerSentEvent
-from app.modules.chat.schemas import ChatRequest
+from app.modules.chat.models import ChatFeedback
+from app.modules.chat.schemas import (
+    ChatFeedbackCreate,
+    ChatFeedbackResponse,
+    ChatRequest,
+)
 from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from app.modules.chat_thread.repository import ChatThreadRepository
 from app.modules.shopping_plan.schemas import ShoppingAgentContext
@@ -15,6 +20,17 @@ from app.agents.schemas import AdditionalInfo
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+KNOWN_TOOLS = {
+    "search_products",
+    "query_candidate_products",
+    "compare_products",
+    "save_shopping_plan",
+    "query_product_knowledge",
+    "query_user_orders",
+    "create_after_sales_ticket",
+    "query_after_sales_progress",
+}
 
 
 def merge_additional_info(target: dict[str, Any], payload: dict[str, Any]) -> None:
@@ -36,6 +52,31 @@ class ChatService:
     def __init__(self, session: AsyncSession, agent: CompiledStateGraph):
         self.repository = ChatThreadRepository(session)
         self.agent = agent
+
+    async def save_feedback(
+        self,
+        user_id: int,
+        data: ChatFeedbackCreate,
+    ) -> ChatFeedbackResponse:
+        thread = await self.repository.find_owned(data.thread_id, user_id)
+        if thread is None:
+            raise ChatThreadNotFoundError
+
+        feedback = ChatFeedback(
+            user_id=user_id,
+            thread_id=data.thread_id,
+            message_id=data.message_id,
+            rating=data.rating,
+            reason=data.reason,
+        )
+        try:
+            self.repository.session.add(feedback)
+            await self.repository.session.commit()
+            await self.repository.session.refresh(feedback)
+        except Exception:
+            await self.repository.session.rollback()
+            raise
+        return ChatFeedbackResponse.model_validate(feedback)
 
     async def chat_stream(
         self,
@@ -90,20 +131,49 @@ class ChatService:
         # 2.2.1.记录AIMessage的ID和引用信息
         final_message_id: str | None = None
         additional_info: AdditionalInfo = {}
+        seen_tool_results: set[str] = set()
 
         async for event in stream:
-            logger.info(event)
+            logger.debug("stream_event", method=event.get("method"))
             method = event['method']
             # 判断事件类型，可以是messages、interrupts等等
             if method == 'messages':
                 data = event['params']['data'][0]
                 if isinstance(data, AIMessage):
                     yield ServerSentEvent(data=data.content, event="message")
-                elif data.get('delta') and data['delta'].get('text'):
+                elif isinstance(data, dict) and data.get('delta') and data['delta'].get('text'):
                     yield ServerSentEvent(data=data['delta'].get('text'), event="message")
-                elif data.get('event') == 'message-start' and data.get('id'):
+                elif isinstance(data, dict) and data.get('event') == 'message-start' and data.get('id'):
                     # 第一个消息片段会传递Message的id
                     final_message_id = data.get('id')
+                    yield ServerSentEvent(
+                        data={"message_id": final_message_id},
+                        event="message_meta",
+                    )
+                elif isinstance(data, dict) and data.get('event') == 'content-block-start':
+                    content = data.get('content') or {}
+                    tool_name = content.get('name')
+                    if content.get('type') == 'tool_call_chunk' and tool_name in KNOWN_TOOLS:
+                        yield ServerSentEvent(
+                            data={"tool": tool_name, "status": "started"},
+                            event="tool_status",
+                        )
+
+            if method == 'values':
+                values = event.get('params', {}).get('data', {})
+                messages = values.get('messages', []) if isinstance(values, dict) else []
+                for message in messages:
+                    if not isinstance(message, ToolMessage):
+                        continue
+                    if message.tool_call_id in seen_tool_results:
+                        continue
+                    seen_tool_results.add(message.tool_call_id)
+                    tool_name = getattr(message, 'name', None)
+                    if tool_name in KNOWN_TOOLS:
+                        yield ServerSentEvent(
+                            data={"tool": tool_name, "status": "completed"},
+                            event="tool_status",
+                        )
 
             if method == 'custom':
                 data = event["params"]["data"]

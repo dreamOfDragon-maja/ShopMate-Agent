@@ -97,8 +97,9 @@ START → route
       └─ fallback
 ```
 
-- 购物顾问：`query_candidate_products` → `save_shopping_plan`（interrupt 确认）→ `query_product_knowledge`（引用）
+- 购物顾问：`search_products` / `query_candidate_products` → `compare_products`（可选）→ `save_shopping_plan`（interrupt 确认）→ `query_product_knowledge`（引用）
 - 售后顾问：`query_user_orders` → `query_product_knowledge` → `create_after_sales_ticket`（interrupt 确认）→ `query_after_sales_progress`
+- 对话流：`message_meta`（消息 ID）、`tool_status`（工具开始/完成）、`additional_info`（商品/订单/对比/引用卡片）、`interrupt`（人工确认）
 - 会话状态由 `AsyncPostgresSaver` 持久化；前端通过 SSE 接收 `message` / `additional_info` / `interrupt` / `error` 事件。
 
 ## 知识库
