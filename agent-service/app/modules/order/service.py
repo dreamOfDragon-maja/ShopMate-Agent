@@ -128,6 +128,23 @@ class OrderService:
         product = await self._load_product(order.product_id)
         return self._to_response(order, product)
 
+    async def cancel_order(self, user_id: int, order_id: UUID) -> OrderResponse:
+        order = await self.repository.find_owned(order_id, user_id)
+        if order is None:
+            raise OrderNotFoundError
+        if order.status != "pending_payment":
+            raise OrderStateError
+
+        try:
+            order.status = "cancelled"
+            await self.session.commit()
+            await self.session.refresh(order)
+        except Exception:
+            await self.session.rollback()
+            raise
+        product = await self._load_product(order.product_id)
+        return self._to_response(order, product)
+
     async def get_order(self, user_id: int, order_id: UUID) -> OrderResponse:
         order = await self.repository.find_owned(order_id, user_id)
         if order is None:

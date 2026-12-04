@@ -18,6 +18,18 @@ class AfterSalesRepository:
     def add_progress(self, progress: AfterSalesProgress) -> None:
         self.session.add(progress)
 
+    async def find_owned(
+        self,
+        ticket_id: UUID,
+        user_id: int,
+    ) -> AfterSalesTicket | None:
+        return await self.session.scalar(
+            select(AfterSalesTicket).where(
+                AfterSalesTicket.id == ticket_id,
+                AfterSalesTicket.user_id == user_id,
+            )
+        )
+
     async def list_by_user(self, user_id: int) -> list[AfterSalesTicket]:
         result = await self.session.scalars(
             select(AfterSalesTicket)
