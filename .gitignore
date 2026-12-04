@@ -1,21 +1,35 @@
-# Python-generated files
+# Python
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
-
-# Local secrets
-.env
-.env.local
-
-# Local runtime artifacts
+*.py[cod]
+.venv/
+.pytest_cache/
 .ruff_cache/
-.idea/
+.mypy_cache/
+*.egg-info/
 
-# Legacy insurance development notebooks (not part of ShopMate)
-.legacy/
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+agent-service/.env
+agent-service/.env.local
+frontend/.env.local
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Legacy insurance notebooks and old backend Git history backup
+agent-service/.legacy/
+agent-service/.git-legacy/
+
+# Logs / temp
+*.log
