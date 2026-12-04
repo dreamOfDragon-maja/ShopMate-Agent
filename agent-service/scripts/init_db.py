@@ -23,6 +23,7 @@ from app.modules.shopping_plan.models import ShoppingPlan, ShoppingPlanItem  # n
 from app.modules.order.models import ShopOrder  # noqa: F401
 from app.modules.after_sales.models import AfterSalesTicket, AfterSalesProgress  # noqa: F401
 from app.modules.chat_thread.models import ChatThread  # noqa: F401
+from app.modules.chat.models import ChatFeedback  # noqa: F401
 
 
 async def create_tables() -> None:

@@ -27,6 +27,7 @@ class ChatThreadResponse(BaseModel):
 class ChatMessageResponse(BaseModel):
     """历史消息"""
 
+    id: str | None = None
     role: Literal["user", "assistant"]
     content: str
     additional_info: dict[str, Any] | None = None

@@ -101,6 +101,7 @@ class ChatThreadService:
             if message.text:
                 messages.append(
                     ChatMessageResponse(
+                        id=message.id,
                         role=role,
                         content=message.text,
                         additional_info=additional_infos.get(message.id),
