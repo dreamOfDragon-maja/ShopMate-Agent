@@ -15,6 +15,31 @@ class ProductService:
     ) -> list[Product]:
         return await self.repository.query_by_category(category)
 
+    async def search_products(
+        self,
+        keyword: str | None,
+        category: str | None,
+        brand: str | None,
+        min_price: Decimal | None,
+        max_price: Decimal | None,
+        sort: str,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[Product], int]:
+        return await self.repository.search(
+            keyword=keyword,
+            category=category,
+            brand=brand,
+            min_price=min_price,
+            max_price=max_price,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        )
+
+    async def list_brands(self) -> list[str]:
+        return await self.repository.list_brands()
+
     async def list_candidates(
             self,
             categories: list[str],
