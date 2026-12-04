@@ -48,25 +48,6 @@ uv run python scripts/init_db.py      # 按 ORM 模型补齐业务表
 uv run python scripts/ingest_rag.py   # 构建商品知识库
 ```
 
-## 旧库迁移
-
-如果 `.env` 指向的数据库仍是旧保险结构（`products` 里是 `clause_name / insurer / min_premium / max_premium`），先预览再迁移：
-
-```bash
-uv run python scripts/migrate_legacy_db.py --dry-run
-uv run python scripts/migrate_legacy_db.py
-```
-
-脚本会：
-
-- 备份 `products` / `users` 到 `_backup_products_20261126` / `_backup_users_20261126`
-- 重命名 `products`、`parent_chunks` 的旧字段
-- 把 12 条演示商品替换为优选智购商品
-- 重置 demo 账号密码并补齐订单/售后种子数据
-- 不删除旧保险业务表
-
-迁移后再执行 `uv run python scripts/ingest_rag.py`。
-
 ## 环境变量
 
 见 [`.env.example`](.env.example)。关键项：
@@ -76,15 +57,7 @@ uv run python scripts/migrate_legacy_db.py
 - `MILVUS_HOST` / `MILVUS_PORT` / `RAG_COLLECTION`：向量库
 - `JWT_SECRET`：生产必须替换为随机长字符串
 - `MINERU_TOKEN`：仅导入 PDF 知识文档时需要
-
-## 自测
-
-```bash
-.venv/Scripts/python.exe -m compileall -q app scripts
-.venv/Scripts/python.exe scripts/smoke_checks.py
-```
-
-`smoke_checks.py` 不依赖数据库和 Milvus，覆盖密码/JWT、订单号、意图规则、路由注册、知识文档与切分。
+- `RAG_RERANK_ENABLED`：是否启用 Milvus 重排；无 DashScope 凭据时可设为 `false`
 
 ## Agent 流程
 
@@ -100,7 +73,7 @@ START → route
 - 购物顾问：`search_products` / `query_candidate_products` → `compare_products`（可选）→ `save_shopping_plan`（interrupt 确认）→ `query_product_knowledge`（引用）
 - 售后顾问：`query_user_orders` → `query_product_knowledge` → `create_after_sales_ticket`（interrupt 确认）→ `query_after_sales_progress`
 - 对话流：`message_meta`（消息 ID）、`tool_status`（工具开始/完成）、`additional_info`（商品/订单/对比/引用卡片）、`interrupt`（人工确认）
-- 会话状态由 `AsyncPostgresSaver` 持久化；前端通过 SSE 接收 `message` / `additional_info` / `interrupt` / `error` 事件。
+- 会话状态由 `AsyncPostgresSaver` 持久化；前端通过 SSE 接收 `message` / `message_meta` / `tool_status` / `additional_info` / `interrupt` / `error` 事件。
 
 ## 知识库
 
